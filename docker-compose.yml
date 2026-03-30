@@ -1,0 +1,57 @@
+services:
+  tempo-db:
+    image: postgres:16
+    container_name: tempo-db-container
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tempodb
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: "123456"
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d tempodb"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - tempo-volume:/var/lib/postgresql/data
+    networks:
+      - spring-network
+
+  tempo-api:
+    build:
+      context: ./tempo
+      dockerfile: Dockerfile
+    image: tempo-api-image
+    container_name: tempo-api-container
+    depends_on:
+      tempo-db:
+        condition: service_healthy
+    environment:
+      PORT: 8080
+      DB_HOST: tempo-db
+      DB_PORT: 5432
+      DB_NAME: tempodb
+      DB_USER: admin
+      DB_PASSWORD: "123456"
+    ports:
+      - "8080:8080"
+    networks:
+      - spring-network
+
+  tempo-web:
+    build: ./tempo-front
+    container_name: tempo-web-container
+    ports:
+      - "5173:80"
+    depends_on:
+      - tempo-api
+    networks:
+      - spring-network
+
+volumes:
+  tempo-volume:
+
+networks:
+  spring-network:
